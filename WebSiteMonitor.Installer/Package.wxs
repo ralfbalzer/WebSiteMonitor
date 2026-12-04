@@ -1,0 +1,45 @@
+﻿<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="WebSiteMonitor"
+           Manufacturer="WebSiteMonitor"
+           Version="1.0.0"
+           UpgradeCode="{02ABE4BA-19B5-4ABA-8E62-998A3B71BF03}"
+           Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of WebSiteMonitor is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Feature Id="Main" Title="WebSiteMonitor" Level="1">
+      <ComponentRef Id="ApplicationComponent" />
+      <ComponentRef Id="StartMenuShortcutComponent" />
+    </Feature>
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="WebSiteMonitor">
+        <Component Id="ApplicationComponent" Guid="{209D601B-3E55-4C06-9427-69ACBD04D3FF}">
+          <File Id="WebSiteMonitorExecutable"
+                Source="!(bindpath.ApplicationPublishDir)\WebSiteMonitor.exe"
+                KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="WebSiteMonitor">
+        <Component Id="StartMenuShortcutComponent" Guid="{B46D8B4F-5BD6-4FBB-8425-3588CB73127C}">
+          <Shortcut Id="ApplicationShortcut"
+                    Name="WebSiteMonitor"
+                    Target="[INSTALLFOLDER]WebSiteMonitor.exe"
+                    WorkingDirectory="INSTALLFOLDER" />
+          <RemoveFolder Id="RemoveApplicationProgramsFolder"
+                        Directory="ApplicationProgramsFolder"
+                        On="uninstall" />
+          <RegistryValue Root="HKCU"
+                         Key="Software\WebSiteMonitor"
+                         Name="Installed"
+                         Type="integer"
+                         Value="1"
+                         KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+  </Package>
+</Wix>

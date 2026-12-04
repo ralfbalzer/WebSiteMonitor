@@ -1,0 +1,20 @@
+﻿<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <OutputType>Package</OutputType>
+    <OutputName>WebSiteMonitor.Installer</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <ApplicationPublishDir>$(MSBuildProjectDirectory)\..\WebSiteMonitor\bin\Release\net11.0-windows\win-x64\publish</ApplicationPublishDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <BindPath Include="$(ApplicationPublishDir)">
+      <BindName>ApplicationPublishDir</BindName>
+    </BindPath>
+  </ItemGroup>
+
+  <Target Name="PublishApplication" BeforeTargets="CoreCompile">
+    <MSBuild Projects="$(MSBuildProjectDirectory)\..\WebSiteMonitor\WebSiteMonitor.csproj"
+             Targets="Restore;Publish"
+             Properties="Configuration=Release;PublishProfile=FolderProfile;TargetFramework=net11.0-windows;RuntimeIdentifier=win-x64;SelfContained=true" />
+  </Target>
+</Project>

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="WebSiteMonitor/WebSiteMonitor.csproj" />
+  <Project Path="WebSiteMonitor.Tests/WebSiteMonitor.Tests.csproj" />
+</Solution>
