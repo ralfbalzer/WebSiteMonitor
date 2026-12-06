@@ -20,7 +20,8 @@ public sealed class WebsiteMonitorTests
 
         await monitor.CheckWebsiteAsync(Website, CancellationToken.None);
 
-        Assert.Empty(alerts.Websites);
+        Assert.Empty(alerts.UnreachableWebsites);
+        Assert.Empty(alerts.Recoveries);
         Assert.Equal([TimeSpan.FromSeconds(30)], delays);
         var status = Assert.Single(statusTracker.GetSnapshot());
         Assert.Equal(WebsiteCheckState.Success, status.State);
@@ -74,7 +75,7 @@ public sealed class WebsiteMonitorTests
         await monitor.CheckWebsiteAsync(Website, CancellationToken.None);
         await monitor.CheckWebsiteAsync(Website, CancellationToken.None);
 
-        Assert.Equal([Website], alerts.Websites);
+        Assert.Equal([Website], alerts.UnreachableWebsites);
         Assert.Equal(2, delays.Count);
         Assert.All(delays, delay => Assert.Equal(TimeSpan.FromSeconds(30), delay));
         var status = Assert.Single(statusTracker.GetSnapshot());
@@ -94,8 +95,27 @@ public sealed class WebsiteMonitorTests
         await monitor.CheckWebsiteAsync(Website, CancellationToken.None);
         await monitor.CheckWebsiteAsync(Website, CancellationToken.None);
 
-        Assert.Equal([Website, Website], alerts.Websites);
+        Assert.Equal([Website, Website], alerts.UnreachableWebsites);
         Assert.Equal(2, delays.Count);
+    }
+
+    [Fact]
+    public async Task RecoveryAfterConfirmedOutageAlertsOnceWithDowntime()
+    {
+        var alerts = new RecordingAlertService();
+        var now = new DateTimeOffset(2026, 12, 4, 12, 0, 0, TimeSpan.Zero);
+        using var client = CreateClient(HttpStatusCode.ServiceUnavailable, HttpStatusCode.InternalServerError, HttpStatusCode.ServiceUnavailable, HttpStatusCode.InternalServerError, HttpStatusCode.OK, HttpStatusCode.OK);
+        var monitor = new WebsiteMonitor(client, alerts, (_, _) => Task.CompletedTask, utcNow: () => now);
+
+        await monitor.CheckWebsiteAsync(Website, CancellationToken.None);
+        now = now.AddMinutes(4).AddSeconds(12);
+        await monitor.CheckWebsiteAsync(Website, CancellationToken.None);
+        await monitor.CheckWebsiteAsync(Website, CancellationToken.None);
+        await monitor.CheckWebsiteAsync(Website, CancellationToken.None);
+
+        var recovery = Assert.Single(alerts.Recoveries);
+        Assert.Equal(Website, recovery.Website);
+        Assert.Equal(TimeSpan.FromMinutes(4).Add(TimeSpan.FromSeconds(12)), recovery.Downtime);
     }
 
     [Fact]
@@ -110,10 +130,9 @@ public sealed class WebsiteMonitorTests
             return Task.FromCanceled(cancellationToken);
         });
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => monitor.CheckWebsiteAsync(Website, cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => monitor.CheckWebsiteAsync(Website, cancellation.Token));
 
-        Assert.Empty(alerts.Websites);
+        Assert.Empty(alerts.UnreachableWebsites);
     }
 
     [Fact]
@@ -126,7 +145,7 @@ public sealed class WebsiteMonitorTests
 
         await monitor.CheckWebsiteAsync(Website, CancellationToken.None);
 
-        Assert.Equal([Website], alerts.Websites);
+        Assert.Equal([Website], alerts.UnreachableWebsites);
         Assert.Equal([TimeSpan.FromSeconds(30)], delays);
     }
 
@@ -187,11 +206,18 @@ public sealed class WebsiteMonitorTests
 
     private sealed class RecordingAlertService : IAlertService
     {
-        public List<string> Websites { get; } = [];
+        public List<string> UnreachableWebsites { get; } = [];
+        public List<(string Website, TimeSpan Downtime)> Recoveries { get; } = [];
 
-        public Task NotifyAsync(string website, CancellationToken cancellationToken)
+        public Task NotifyUnreachableAsync(string website, CancellationToken cancellationToken)
         {
-            Websites.Add(website);
+            UnreachableWebsites.Add(website);
+            return Task.CompletedTask;
+        }
+
+        public Task NotifyRecoveredAsync(string website, TimeSpan downtime, CancellationToken cancellationToken)
+        {
+            Recoveries.Add((website, downtime));
             return Task.CompletedTask;
         }
     }
